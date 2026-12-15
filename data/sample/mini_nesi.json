@@ -1,0 +1,111 @@
+{
+  "timestep": "2026-07-15T12:00:00+01:00",
+  "duration_hours": 1.0,
+  "pricing_regime": "uniform",
+  "gencos": [
+    {
+      "unit_id": "KAINJI_H1",
+      "name": "Kainji Hydro",
+      "fuel_type": "hydro",
+      "bus_id": "BUS_KAINJI_330",
+      "zone": "NORTH_CENTRAL",
+      "available_mw": 420.0,
+      "min_stable_mw": 80.0,
+      "srmc_ngn_per_mwh": 32000.0
+    },
+    {
+      "unit_id": "SHIRORO_H1",
+      "name": "Shiroro Hydro",
+      "fuel_type": "hydro",
+      "bus_id": "BUS_SHIRORO_330",
+      "zone": "NORTH_CENTRAL",
+      "available_mw": 350.0,
+      "min_stable_mw": 60.0,
+      "srmc_ngn_per_mwh": 35000.0
+    },
+    {
+      "unit_id": "AZURA_G1",
+      "name": "Azura-Edo IPP",
+      "fuel_type": "gas",
+      "bus_id": "BUS_BENIN_330",
+      "zone": "SOUTH_SOUTH",
+      "available_mw": 450.0,
+      "min_stable_mw": 150.0,
+      "srmc_ngn_per_mwh": 78000.0,
+      "gsa_take_or_pay_ngn_per_mwh": 65000.0
+    },
+    {
+      "unit_id": "EGBIN_ST1",
+      "name": "Egbin Steam Thermal",
+      "fuel_type": "gas",
+      "bus_id": "BUS_EGBIN_330",
+      "zone": "SOUTH_WEST",
+      "available_mw": 600.0,
+      "min_stable_mw": 180.0,
+      "srmc_ngn_per_mwh": 92000.0,
+      "gsa_take_or_pay_ngn_per_mwh": 70000.0
+    }
+  ],
+  "discos": [
+    {
+      "disco_id": "IKEDC",
+      "name": "Ikeja Electric",
+      "bus_id": "BUS_IKEJA_WEST_330",
+      "bus_load_shares": {
+        "BUS_IKEJA_WEST_330": 0.50,
+        "BUS_EGBIN_330": 0.30,
+        "BUS_OKE_ARO_330": 0.20
+      },
+      "zone": "SOUTH_WEST",
+      "nomination_mw": 700.0,
+      "serc_jurisdiction": "LASERC",
+      "feeder_bands": [
+        { "band": "A", "demand_share": 0.55, "tariff_ngn_per_mwh": 209500.0, "atcc_loss_rate": 0.14 },
+        { "band": "B", "demand_share": 0.25, "tariff_ngn_per_mwh": 68000.0, "atcc_loss_rate": 0.28 },
+        { "band": "C", "demand_share": 0.20, "tariff_ngn_per_mwh": 56000.0, "atcc_loss_rate": 0.35 }
+      ]
+    },
+    {
+      "disco_id": "KAEDCO",
+      "name": "Kaduna Electric",
+      "bus_id": "BUS_KADUNA_330",
+      "zone": "NORTH_WEST",
+      "nomination_mw": 450.0,
+      "feeder_bands": [
+        { "band": "A", "demand_share": 0.20, "tariff_ngn_per_mwh": 209500.0, "atcc_loss_rate": 0.45 },
+        { "band": "B", "demand_share": 0.30, "tariff_ngn_per_mwh": 65000.0, "atcc_loss_rate": 0.65 },
+        { "band": "C", "demand_share": 0.50, "tariff_ngn_per_mwh": 52000.0, "atcc_loss_rate": 0.78 }
+      ]
+    }
+  ],
+  "bilateral_contracts": [
+    {
+      "contract_id": "PPA_AZURA_IKEDC_01",
+      "genco_unit_id": "AZURA_G1",
+      "buyer_id": "IKEDC",
+      "contracted_mw": 250.0,
+      "price_ngn_per_mwh": 95000.0,
+      "tier": "bilateral_firm",
+      "take_or_pay": true
+    },
+    {
+      "contract_id": "VEST_EGBIN_NBET_01",
+      "genco_unit_id": "EGBIN_ST1",
+      "buyer_id": "NBET_POOL",
+      "contracted_mw": 200.0,
+      "price_ngn_per_mwh": 88000.0,
+      "tier": "nbet_vesting",
+      "take_or_pay": false
+    }
+  ],
+  "exports": [
+    {
+      "export_id": "EXP_SAKETE_CEB",
+      "counterparty": "CEB_Benin_Togo",
+      "intertie_bus_id": "BUS_IKEJA_WEST_330",
+      "genco_unit_id": "KAINJI_H1",
+      "scheduled_mw": 100.0,
+      "price_ngn_per_mwh": 115000.0
+    }
+  ]
+}
