@@ -132,6 +132,17 @@ create policy "nassem_dispatches_insert_own"
         )
     );
 
+create policy "nassem_dispatches_delete_own"
+    on public.nassem_dispatches for delete
+    to authenticated
+    using (
+        exists (
+            select 1 from public.nassem_runs r
+            where r.run_id = nassem_dispatches.run_id
+              and r.owner_id = (select auth.uid())
+        )
+    );
+
 create policy "nassem_disco_settlements_select_own"
     on public.nassem_disco_settlements for select
     to authenticated
@@ -154,6 +165,17 @@ create policy "nassem_disco_settlements_insert_own"
         )
     );
 
+create policy "nassem_disco_settlements_delete_own"
+    on public.nassem_disco_settlements for delete
+    to authenticated
+    using (
+        exists (
+            select 1 from public.nassem_runs r
+            where r.run_id = nassem_disco_settlements.run_id
+              and r.owner_id = (select auth.uid())
+        )
+    );
+
 create policy "nassem_genco_settlements_select_own"
     on public.nassem_genco_settlements for select
     to authenticated
@@ -169,6 +191,17 @@ create policy "nassem_genco_settlements_insert_own"
     on public.nassem_genco_settlements for insert
     to authenticated
     with check (
+        exists (
+            select 1 from public.nassem_runs r
+            where r.run_id = nassem_genco_settlements.run_id
+              and r.owner_id = (select auth.uid())
+        )
+    );
+
+create policy "nassem_genco_settlements_delete_own"
+    on public.nassem_genco_settlements for delete
+    to authenticated
+    using (
         exists (
             select 1 from public.nassem_runs r
             where r.run_id = nassem_genco_settlements.run_id
