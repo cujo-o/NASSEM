@@ -26,6 +26,12 @@ outputs/
 *.parquet
 *.sqlite3
 
+# Raw / proprietary sector datasets (keep only small anonymized fixtures in data/sample/)
+data/raw/
+data/complete niso files/
+~$*.xlsx
+~$*.xls
+
 # Environment secrets
 .env
 .env.local
