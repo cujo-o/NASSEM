@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from nassem.engine import StepResult
 from nassem.models.market import MarketSnapshot
 from nassem.settlement.analytics import MarketSettlementSummary
+from nassem.settlement.decision_tools import CounterpartyOption
 from nassem.settlement.liquidity import LiquidityWindowEvent
 from nassem.settlement.waterfall import DEFAULT_WATERFALL_ORDER
 
@@ -90,6 +91,29 @@ class WaterfallCompareRequest(BaseModel):
 
     snapshots: list[MarketSnapshot] = Field(min_length=1)
     policies: dict[str, tuple[str, str, str, str]] = Field(min_length=1)
+    mo_tsp_fee_ngn_per_mwh: float = Field(default=4500.0, ge=0.0)
+
+
+class PpaSizingRequest(BaseModel):
+    """DisCo bilateral PPA sizing & take-or-pay risk sweep request."""
+
+    snapshots: list[MarketSnapshot] = Field(min_length=1)
+    disco_id: str
+    genco_unit_id: str
+    candidate_mw_grid: list[float] = Field(min_length=1)
+    ppa_price_ngn_per_mwh: float = Field(ge=0.0)
+    take_or_pay_penalty_rate: float = Field(default=1.0, ge=0.0, le=1.0)
+    target_band_a_coverage: float = Field(default=0.95, ge=0.0, le=1.0)
+    mo_tsp_fee_ngn_per_mwh: float = Field(default=4500.0, ge=0.0)
+
+
+class CounterpartyCreditRequest(BaseModel):
+    """GenCo counterparty credit & realized cash-flow comparison request."""
+
+    snapshots: list[MarketSnapshot] = Field(min_length=1)
+    genco_unit_id: str
+    contracted_mw: float = Field(gt=0.0)
+    options: list[CounterpartyOption] | None = None
     mo_tsp_fee_ngn_per_mwh: float = Field(default=4500.0, ge=0.0)
 
 

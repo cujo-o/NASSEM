@@ -131,3 +131,30 @@ def test_analytics_and_liquidity_endpoints(tmp_path: Path) -> None:
         },
     )
     assert bad_resp.status_code == 422
+
+    # 5. Phase 4 DisCo PPA sizing & GenCo counterparty credit endpoints
+    ppa_resp = client.post(
+        "/api/v1/analytics/ppa-sizing",
+        json={
+            "snapshots": [snap_dict],
+            "disco_id": "IKEDC",
+            "genco_unit_id": "AZURA_G1",
+            "candidate_mw_grid": [0.0, 250.0, 385.0],
+            "ppa_price_ngn_per_mwh": 95000.0,
+        },
+    )
+    assert ppa_resp.status_code == 200
+    assert ppa_resp.json()["recommended_mw"] == pytest.approx(385.0)
+
+    credit_resp = client.post(
+        "/api/v1/analytics/counterparty-credit",
+        json={
+            "snapshots": [snap_dict],
+            "genco_unit_id": "AZURA_G1",
+            "contracted_mw": 200.0,
+        },
+    )
+    assert credit_resp.status_code == 200
+    credit_body = credit_resp.json()
+    assert len(credit_body["outcomes"]) >= 4
+    assert credit_body["best_realized_cash_label"] == credit_body["outcomes"][0]["label"]

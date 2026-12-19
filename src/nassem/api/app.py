@@ -20,9 +20,11 @@ from typing import Any
 from nassem import __version__
 from nassem.api.schemas import (
     AtccRoiRequest,
+    CounterpartyCreditRequest,
     HealthResponse,
     LiquidityRunRequest,
     LiquidityRunResponse,
+    PpaSizingRequest,
     RunListResponse,
     SimulationRunRequest,
     SimulationRunResponse,
@@ -34,9 +36,13 @@ from nassem.ingestion import JsonSnapshotLoader
 from nassem.models.market import MarketSnapshot
 from nassem.settlement import (
     AtccReductionImpact,
+    CounterpartyCreditReport,
     EscrowWaterfallSettlement,
     GasLiquidityFeedback,
     MarketSettlementSummary,
+    PpaSizingReport,
+    analyze_disco_ppa_sizing,
+    compare_genco_counterparties,
     compare_waterfall_policies,
     evaluate_atcc_reduction_roi,
     summarize_settlement,
@@ -242,6 +248,43 @@ def create_app(
                 req.snapshots,
                 req.policies,
                 mo_tsp_fee_ngn_per_mwh=req.mo_tsp_fee_ngn_per_mwh,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analytics/ppa-sizing", response_model=PpaSizingReport)
+    def ppa_sizing(req: PpaSizingRequest) -> PpaSizingReport:
+        settlement = EscrowWaterfallSettlement(
+            mo_tsp_fee_ngn_per_mwh=req.mo_tsp_fee_ngn_per_mwh
+        )
+        engine = NassemEngine(settlement_engine=settlement)
+        try:
+            return analyze_disco_ppa_sizing(
+                req.snapshots,
+                disco_id=req.disco_id,
+                genco_unit_id=req.genco_unit_id,
+                candidate_mw_grid=req.candidate_mw_grid,
+                ppa_price_ngn_per_mwh=req.ppa_price_ngn_per_mwh,
+                take_or_pay_penalty_rate=req.take_or_pay_penalty_rate,
+                target_band_a_coverage=req.target_band_a_coverage,
+                engine=engine,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/v1/analytics/counterparty-credit", response_model=CounterpartyCreditReport)
+    def counterparty_credit(req: CounterpartyCreditRequest) -> CounterpartyCreditReport:
+        settlement = EscrowWaterfallSettlement(
+            mo_tsp_fee_ngn_per_mwh=req.mo_tsp_fee_ngn_per_mwh
+        )
+        engine = NassemEngine(settlement_engine=settlement)
+        try:
+            return compare_genco_counterparties(
+                req.snapshots,
+                genco_unit_id=req.genco_unit_id,
+                contracted_mw=req.contracted_mw,
+                options=req.options,
+                engine=engine,
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
