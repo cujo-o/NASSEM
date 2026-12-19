@@ -378,9 +378,30 @@ def compare_genco_counterparties(
         if gs is None:
             raise ValueError(f"GenCo unit '{genco_unit_id}' was not found in snapshots.")
 
+        # Apply `counterparty_remittance_cap` strictly to the direct export / Eligible Customer
+        # invoice slice so residual domestic spot revenue is never over-haircut.
         realized_cash = gs.realized_cash_ngn
         if opt.channel in ("eligible_customer", "export") and opt.counterparty_remittance_cap < 1.0:
-            realized_cash = round(realized_cash * opt.counterparty_remittance_cap, 2)
+            disco_ids = {d.disco_id for d in scenario_snaps[0].discos}
+            direct_inv = 0.0
+            for step in steps:
+                dur = step.clearing.duration_hours
+                for disp in step.clearing.dispatches:
+                    if disp.unit_id != genco_unit_id:
+                        continue
+                    is_target_export = (
+                        opt.channel == "export" and disp.tier == ContractTier.EXPORT_PRIORITY
+                    )
+                    is_target_ec = (
+                        opt.channel == "eligible_customer"
+                        and disp.tier == ContractTier.BILATERAL_FIRM
+                        and disp.buyer_id is not None
+                        and disp.buyer_id not in disco_ids
+                    )
+                    if is_target_export or is_target_ec:
+                        direct_inv += disp.dispatched_mw * dur * disp.price_ngn_per_mwh
+            haircut = direct_inv * (1.0 - opt.counterparty_remittance_cap)
+            realized_cash = round(max(0.0, gs.realized_cash_ngn - haircut), 2)
 
         unpaid = round(max(0.0, gs.invoiced_ngn - realized_cash), 2)
         remit_ratio = (

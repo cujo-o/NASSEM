@@ -116,6 +116,12 @@ def test_supabase_result_store_batches_inserts_and_reads_summary() -> None:
     fetched = store.get_run_summary("sb_run_01")
     assert fetched is not None
     assert fetched["run_id"] == "sb_run_01"
+
+    listed = store.list_runs(workspace_id="ws_ml4ps", owner_id="user-123")
+    assert len(listed) == 1
+    assert listed[0]["run_id"] == "sb_run_01"
+    list_urls = [url for method, url, _, _ in requests_seen if method == "GET"]
+    assert any("workspace_id=eq.ws_ml4ps" in u and "owner_id=eq.user-123" in u for u in list_urls)
     mock_client.close()
 
 
@@ -125,6 +131,17 @@ def test_48h_benchmark_fixture_loads_clears_and_balances(tmp_path: Path) -> None
     assert len(snapshots[0].gencos) == 10
     assert len(snapshots[0].discos) == 12
     assert len(snapshots[0].storage_units) == 1
+
+    # Every bus_id across GenCos, DisCos, exports, and storage must be canonically single-spaced
+    for g in snapshots[0].gencos:
+        assert "  " not in g.bus_id
+    for d in snapshots[0].discos:
+        assert "  " not in d.bus_id
+        assert all("  " not in bus for bus in d.bus_load_shares)
+    for exp in snapshots[0].exports:
+        assert "  " not in exp.intertie_bus_id
+    for st in snapshots[0].storage_units:
+        assert "  " not in st.bus_id
 
     steps = NassemEngine().run(snapshots)
     assert len(steps) == 48

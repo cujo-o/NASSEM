@@ -11,12 +11,15 @@ openpyxl = pytest.importorskip("openpyxl")
 
 from nassem import NassemEngine  # noqa: E402
 from nassem.ingestion import (  # noqa: E402
+    DEFAULT_DISCO_PROFILES,
     NisoNhrExcelLoader,
     discover_niso_nhr_files,
+    normalize_bus_id,
     normalize_disco_id,
     parse_niso_nhr_workbook,
     parse_niso_technical_workbook,
 )
+from nassem.ingestion.registry import PLANT_GRID_DEFAULTS  # noqa: E402
 from nassem.models.market import FuelType  # noqa: E402
 
 
@@ -120,6 +123,16 @@ def test_normalize_disco_id_handles_all_niso_and_myto_aliases() -> None:
     assert normalize_disco_id("Aple") == "APLE"
     assert normalize_disco_id("IBAD EDC") == "IBEDC"
     assert normalize_disco_id("Total") is None
+
+
+def test_bus_ids_are_canonically_single_spaced_across_registry() -> None:
+    assert normalize_bus_id("BENIN 3      330.00 ") == "BENIN 3 330.00"
+    for prof in DEFAULT_DISCO_PROFILES.values():
+        assert "  " not in prof.default_bus_id
+        assert prof.default_bus_id == normalize_bus_id(prof.default_bus_id)
+    for bus_id, _ in PLANT_GRID_DEFAULTS.values():
+        assert "  " not in bus_id
+        assert bus_id == normalize_bus_id(bus_id)
 
 
 def test_parse_niso_nhr_handles_row_swaps_aple_and_sheet1_telemetry(tmp_path: Path) -> None:

@@ -103,3 +103,35 @@ def test_genco_counterparty_comparison_ranks_realized_cash_over_nominal_invoice(
     assert by_label["CEB Sakete Export"].realized_cash_ngn > (
         by_label["IKEDC Bilateral PPA"].realized_cash_ngn
     )
+
+
+def test_counterparty_remittance_cap_haircuts_only_direct_slice() -> None:
+    snap = JsonSnapshotLoader(MINI_SAMPLE).load()[0]
+    # KAINJI_H1 has 420 MW: 100 MW exported @ NGN 115,000/MWh + 320 MW sold to domestic spot.
+    # A 0.80 cap on the export must cut ONLY 20% of the export invoice (NGN 2.30M),
+    # never touching domestic spot cash.
+    full = compare_genco_counterparties(
+        [snap],
+        genco_unit_id="KAINJI_H1",
+        contracted_mw=100.0,
+        options=[
+            CounterpartyOption(
+                label="Export 100%",
+                channel="export",
+                buyer_id="CEB_Benin_Togo",
+                price_ngn_per_mwh=115000.0,
+                counterparty_remittance_cap=1.0,
+            ),
+            CounterpartyOption(
+                label="Export 80%",
+                channel="export",
+                buyer_id="CEB_Benin_Togo",
+                price_ngn_per_mwh=115000.0,
+                counterparty_remittance_cap=0.80,
+            ),
+        ],
+    )
+    by_lbl = {o.label: o for o in full.outcomes}
+    expected_haircut = 100.0 * 115000.0 * 0.20  # NGN 2,300,000 strictly on the export slice
+    actual_diff = by_lbl["Export 100%"].realized_cash_ngn - by_lbl["Export 80%"].realized_cash_ngn
+    assert actual_diff == pytest.approx(expected_haircut)

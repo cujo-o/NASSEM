@@ -1,4 +1,4 @@
-"""Baseline Band A-E ATC&C accounting and NERC escrow payment waterfall (Track B).
+"""Band A-E ATC&C accounting and NERC escrow payment waterfall (Track B).
 
 Models Nigeria's wholesale settlement ledger with:
   - Volumetric MYTO MO/NISO/TSP transmission & administrative charges (`mo_tsp_fee_ngn_per_mwh`)
@@ -8,10 +8,9 @@ Models Nigeria's wholesale settlement ledger with:
   - Direct settlement accounting for cross-border exports and Eligible Customer bilaterals
   - Optional PCAF tariff subsidy calculation when `cost_reflective_tariff_ngn_per_mwh` is set
 
-TODO(Track B - Phase 2):
-  - Add multi-period gas-liquidity feedback loop (derate thermal GenCo capacity when realized
-    Naira remittance stays below `gsa_take_or_pay_ngn_per_mwh`).
-  - Export monthly DisCo/GenCo P&L summaries and counterparty credit comparison tables.
+For multi-period gas-liquidity feedback, P&L statements, and DisCo/GenCo decision tools,
+see `nassem.settlement.liquidity`, `nassem.settlement.analytics`, and
+`nassem.settlement.decision_tools`.
 """
 
 from __future__ import annotations

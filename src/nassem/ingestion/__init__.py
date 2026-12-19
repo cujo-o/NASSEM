@@ -9,7 +9,7 @@ from nassem.ingestion.niso_nhr import (
     parse_niso_nhr_workbook,
 )
 from nassem.ingestion.niso_technical import NisoTechnicalData, parse_niso_technical_workbook
-from nassem.ingestion.registry import DEFAULT_DISCO_PROFILES, normalize_disco_id
+from nassem.ingestion.registry import DEFAULT_DISCO_PROFILES, normalize_bus_id, normalize_disco_id
 
 __all__ = [
     "DEFAULT_DISCO_PROFILES",
@@ -20,6 +20,7 @@ __all__ = [
     "NisoNhrHourRecord",
     "NisoTechnicalData",
     "discover_niso_nhr_files",
+    "normalize_bus_id",
     "normalize_disco_id",
     "parse_niso_nhr_workbook",
     "parse_niso_technical_workbook",

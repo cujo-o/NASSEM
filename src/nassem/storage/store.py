@@ -368,14 +368,32 @@ class DuckDBResultStore(ResultStore):
         finally:
             conn.close()
 
-    def list_runs(self) -> list[dict[str, Any]]:
+    def list_runs(
+        self,
+        *,
+        workspace_id: str | None = None,
+        owner_id: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
         """List stored simulation runs ordered newest first."""
         conn = self._connect()
         try:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if workspace_id is not None:
+                clauses.append("workspace_id = ?")
+                params.append(workspace_id)
+            if owner_id is not None:
+                clauses.append("owner_id = ?")
+                params.append(owner_id)
+            where = f"WHERE {' AND '.join(clauses)} " if clauses else ""
+            params.append(max(1, limit))
             cur = conn.execute(
-                "SELECT run_id, scenario_name, intervals_count, total_demand_mwh, "
-                "total_invoiced_ngn, total_remitted_ngn, total_shortfall_ngn, created_at "
-                "FROM nassem_runs ORDER BY created_at DESC"
+                "SELECT run_id, workspace_id, owner_id, scenario_name, intervals_count, "
+                "total_demand_mwh, total_invoiced_ngn, total_remitted_ngn, "
+                f"total_shortfall_ngn, created_at FROM nassem_runs {where}"
+                "ORDER BY created_at DESC LIMIT ?",
+                params,
             )
             cols = [desc[0] for desc in cur.description]
             return [dict(zip(cols, row, strict=True)) for row in cur.fetchall()]
@@ -526,6 +544,41 @@ class SupabaseResultStore(ResultStore):
             resp.raise_for_status()
             rows = resp.json()
             return rows[0] if rows else None
+        finally:
+            if should_close:
+                client.close()
+
+    def list_runs(
+        self,
+        *,
+        workspace_id: str | None = None,
+        owner_id: str | None = None,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        """List stored `nassem_runs` rows from Supabase PostgREST ordered newest first."""
+        client, should_close = self._get_client()
+        try:
+            params: dict[str, str] = {
+                "select": (
+                    "run_id,workspace_id,owner_id,scenario_name,intervals_count,"
+                    "total_demand_mwh,total_invoiced_ngn,total_remitted_ngn,"
+                    "total_shortfall_ngn,created_at"
+                ),
+                "order": "created_at.desc",
+                "limit": str(max(1, limit)),
+            }
+            if workspace_id is not None:
+                params["workspace_id"] = f"eq.{workspace_id}"
+            if owner_id is not None:
+                params["owner_id"] = f"eq.{owner_id}"
+
+            resp = client.get(
+                f"{self.url}/rest/v1/nassem_runs",
+                params=params,
+                headers=self._headers(),
+            )
+            resp.raise_for_status()
+            return list(resp.json())
         finally:
             if should_close:
                 client.close()

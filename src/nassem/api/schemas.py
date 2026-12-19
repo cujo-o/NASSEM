@@ -35,6 +35,10 @@ class SimulationRunRequest(BaseModel):
     snapshots: list[MarketSnapshot] = Field(min_length=1)
     run_id: str | None = None
     workspace_id: str | None = None
+    owner_id: str | None = Field(
+        default=None,
+        description="Optional fallback owner UUID for local runs; overridden by verified JWT.",
+    )
     scenario_name: str = ""
     mo_tsp_fee_ngn_per_mwh: float = Field(default=4500.0, ge=0.0)
     waterfall_order: tuple[str, str, str, str] = DEFAULT_WATERFALL_ORDER
@@ -57,6 +61,7 @@ class LiquidityRunRequest(BaseModel):
     snapshots: list[MarketSnapshot] = Field(min_length=1)
     run_id: str | None = None
     workspace_id: str | None = None
+    owner_id: str | None = None
     scenario_name: str = ""
     mo_tsp_fee_ngn_per_mwh: float = Field(default=4500.0, ge=0.0)
     waterfall_order: tuple[str, str, str, str] = DEFAULT_WATERFALL_ORDER
@@ -123,26 +128,45 @@ class RunListResponse(BaseModel):
 
 
 def build_waterfall_sankey(summary: MarketSettlementSummary) -> list[WaterfallSankeyLink]:
-    """Derive Naira cash-flow Sankey edges from an aggregated `MarketSettlementSummary`."""
+    """Build a strictly conserved, single-component Naira cash-flow Sankey DAG.
+
+    Every intermediate node satisfies `sum(inflows) == sum(outflows)` with zero orphan
+    subgraphs, including both DisCo retail escrow flows and direct export / Eligible
+    Customer receipts converging into `Total Wholesale Invoiced`.
+    """
     discos = summary.disco_summaries
     billed = sum(d.billed_revenue_ngn for d in discos)
-    collected = sum(d.collected_revenue_ngn for d in discos)
-    atcc_lost = max(0.0, billed - collected)
+    disco_collected = sum(d.collected_revenue_ngn for d in discos)
+    atcc_lost = max(0.0, billed - disco_collected)
     retained = sum(d.disco_retained_margin_ngn for d in discos)
     paid_fees = sum(d.paid_market_fees_ngn for d in discos)
     paid_bilat = sum(d.paid_bilateral_ngn for d in discos)
     paid_nbet = sum(d.paid_nbet_ngn for d in discos)
     paid_spot = sum(d.paid_spot_pool_ngn for d in discos)
 
+    disco_remitted = paid_fees + paid_bilat + paid_nbet + paid_spot
+    direct_receipts = max(0.0, summary.total_remitted_ngn - disco_remitted)
+    total_remitted = disco_remitted + direct_receipts
+
     raw_links = [
+        # Stage 1: Retail Billing -> ATC&C Losses vs. DisCo Cash Collected
         ("Retail Billed", "ATC&C Losses", atcc_lost),
-        ("Retail Billed", "DisCo Cash Collected", collected),
+        ("Retail Billed", "DisCo Cash Collected", disco_collected),
+        # Stage 2: DisCo Cash Collected -> Retained Margin + Statutory Escrow Tiers
         ("DisCo Cash Collected", "DisCo Retained Margin", retained),
         ("DisCo Cash Collected", "MO/NISO/TSP Fees", paid_fees),
-        ("DisCo Cash Collected", "Firm Bilateral PPAs", paid_bilat),
-        ("DisCo Cash Collected", "NBET Vesting", paid_nbet),
-        ("DisCo Cash Collected", "Spot Pool", paid_spot),
-        ("Wholesale Invoiced", "Market Shortfall", summary.total_shortfall_ngn),
+        ("DisCo Cash Collected", "DisCo Bilateral Payments", paid_bilat),
+        ("DisCo Cash Collected", "NBET Vesting Payments", paid_nbet),
+        ("DisCo Cash Collected", "Spot Pool Payments", paid_spot),
+        # Stage 3: Escrow Tiers + Direct Exports/ECs -> Wholesale Market Remitted
+        ("MO/NISO/TSP Fees", "Wholesale Market Remitted", paid_fees),
+        ("DisCo Bilateral Payments", "Wholesale Market Remitted", paid_bilat),
+        ("NBET Vesting Payments", "Wholesale Market Remitted", paid_nbet),
+        ("Spot Pool Payments", "Wholesale Market Remitted", paid_spot),
+        ("Direct Exports & Eligible Customers", "Wholesale Market Remitted", direct_receipts),
+        # Stage 4: Remitted Cash + Unpaid Shortfall -> Total Wholesale Invoiced
+        ("Wholesale Market Remitted", "Total Wholesale Invoiced", total_remitted),
+        ("Unpaid Market Shortfall", "Total Wholesale Invoiced", summary.total_shortfall_ngn),
     ]
     return [
         WaterfallSankeyLink(source=src, target=dst, amount_ngn=round(val, 2))

@@ -61,11 +61,42 @@ def test_simulation_run_persists_returns_sankey_and_is_queryable(tmp_path: Path)
     assert data["run_id"] == "api_smoke_01"
     assert data["persisted"] is True
     assert data["steps"] is None
-    assert len(data["waterfall_sankey"]) >= 5
+    sankey = data["waterfall_sankey"]
+    assert len(sankey) >= 10
     summary = data["summary"]
     assert summary["total_invoiced_ngn"] == pytest.approx(
         summary["total_remitted_ngn"] + summary["total_shortfall_ngn"]
     )
+
+    # Verify Sankey strict flow conservation on every intermediate node & single connected graph
+    inflows: dict[str, float] = {}
+    outflows: dict[str, float] = {}
+    adj: dict[str, set[str]] = {}
+    for link in sankey:
+        src, dst, amt = link["source"], link["target"], link["amount_ngn"]
+        outflows[src] = outflows.get(src, 0.0) + amt
+        inflows[dst] = inflows.get(dst, 0.0) + amt
+        adj.setdefault(src, set()).add(dst)
+        adj.setdefault(dst, set()).add(src)
+
+    intermediate_nodes = set(inflows) & set(outflows)
+    for node in intermediate_nodes:
+        assert inflows[node] == pytest.approx(outflows[node], abs=1.0)
+    assert inflows["Total Wholesale Invoiced"] == pytest.approx(
+        summary["total_invoiced_ngn"], abs=1.0
+    )
+    assert any(link["source"] == "Direct Exports & Eligible Customers" for link in sankey)
+
+    # Single connected component (no orphan nodes)
+    start_node = next(iter(adj))
+    visited: set[str] = set()
+    stack = [start_node]
+    while stack:
+        cur = stack.pop()
+        if cur not in visited:
+            visited.add(cur)
+            stack.extend(adj[cur] - visited)
+    assert visited == set(adj)
 
     # Stored run is retrievable via GET /api/v1/runs and GET /api/v1/runs/{run_id}
     runs_list = client.get("/api/v1/runs").json()["runs"]
@@ -76,6 +107,45 @@ def test_simulation_run_persists_returns_sankey_and_is_queryable(tmp_path: Path)
     assert detail.json()["workspace_id"] == "ws_portal_demo"
 
     assert client.get("/api/v1/runs/does_not_exist").status_code == 404
+
+
+def test_bearer_auth_propagates_verified_owner_id_and_enforces_401(tmp_path: Path) -> None:
+    pytest.importorskip("duckdb")
+    store = DuckDBResultStore(tmp_path / "auth_test.duckdb")
+    app = create_app(
+        store=store,
+        require_auth=True,
+        auth_verifier=lambda tok: "user-uuid-42" if tok == "valid-jwt" else None,
+    )
+    client = TestClient(app)
+    snap = JsonSnapshotLoader(MINI_SAMPLE).load()[0].model_dump(mode="json")
+
+    # Missing or invalid token rejected with 401
+    assert client.post("/api/v1/simulations/run", json={"snapshots": [snap]}).status_code == 401
+    assert (
+        client.post(
+            "/api/v1/simulations/run",
+            json={"snapshots": [snap]},
+            headers={"Authorization": "Bearer expired-jwt"},
+        ).status_code
+        == 401
+    )
+
+    # Valid Supabase JWT persists verified owner_id overriding any spoofed payload owner_id
+    ok = client.post(
+        "/api/v1/simulations/run",
+        json={"snapshots": [snap], "run_id": "owned_run_1", "owner_id": "spoofed-id"},
+        headers={"Authorization": "Bearer valid-jwt"},
+    )
+    assert ok.status_code == 200
+    stored = store.get_run_summary("owned_run_1")
+    assert stored is not None
+    assert stored["owner_id"] == "user-uuid-42"
+
+    # GET /api/v1/runs filters cleanly to the authenticated owner
+    runs_resp = client.get("/api/v1/runs", headers={"Authorization": "Bearer valid-jwt"})
+    assert runs_resp.status_code == 200
+    assert [r["run_id"] for r in runs_resp.json()["runs"]] == ["owned_run_1"]
 
 
 def test_analytics_and_liquidity_endpoints(tmp_path: Path) -> None:

@@ -2,6 +2,7 @@
 
 Standardizes the naming variants seen across NISO NHR spreadsheets (`P/H`, `Yola `,
 `Kaduna`), NISO technical load tables (`KAD EDC`, `IBAD EDC`, `PH EDC`, `KEDCO`),
+PSS/E fixed-width bus strings (`BENIN 3      330.00` -> `BENIN 3 330.00`),
 and NERC regulatory reports (`KAEDCO`, `KEDCO`, `IKEDC`, `APLE`).
 """
 
@@ -76,6 +77,11 @@ def normalize_disco_id(raw_label: str) -> str | None:
     return DISCO_ALIASES.get(cleaned)
 
 
+def normalize_bus_id(raw_bus: str) -> str:
+    """Return canonical single-spaced uppercase ML4PS bus ID (strips PSS/E padding)."""
+    return " ".join(raw_bus.strip().upper().split())
+
+
 @dataclass(frozen=True)
 class DisCoDefaults:
     """Default metadata and illustrative MYTO/SERC feeder profile for a Nigerian DisCo."""
@@ -123,92 +129,96 @@ def _bands(
 # Illustrative 2026 NERC MYTO defaults (overridable via custom tariff schedules)
 DEFAULT_DISCO_PROFILES: dict[str, DisCoDefaults] = {
     "AEDC": DisCoDefaults(
-        "AEDC", "Abuja Electric", "KATAMPE 3    330.00", "NORTH_CENTRAL", None,
+        "AEDC", "Abuja Electric", normalize_bus_id("KATAMPE 3 330.00"), "NORTH_CENTRAL", None,
         _bands((0.45, 0.30, 0.25), (0.20, 0.34, 0.44)),
     ),
     "BEDC": DisCoDefaults(
-        "BEDC", "Benin Electric", "BENIN 3      330.00", "SOUTH_SOUTH", "ESERC",
+        "BEDC", "Benin Electric", normalize_bus_id("BENIN 3 330.00"), "SOUTH_SOUTH", "ESERC",
         _bands((0.35, 0.35, 0.30), (0.26, 0.40, 0.50)),
     ),
     "EKEDC": DisCoDefaults(
-        "EKEDC", "Eko Electric", "AJA 3        330.00", "SOUTH_WEST", "LASERC",
+        "EKEDC", "Eko Electric", normalize_bus_id("AJA 3 330.00"), "SOUTH_WEST", "LASERC",
         _bands((0.55, 0.25, 0.20), (0.14, 0.24, 0.32)),
     ),
     "EEDC": DisCoDefaults(
-        "EEDC", "Enugu Electric", "NEW HAVEN 3  330.00", "SOUTH_EAST", "EERC",
+        "EEDC", "Enugu Electric", normalize_bus_id("NEW HAVEN 3 330.00"), "SOUTH_EAST", "EERC",
         _bands((0.35, 0.35, 0.30), (0.24, 0.38, 0.48)),
     ),
     "IBEDC": DisCoDefaults(
-        "IBEDC", "Ibadan Electric", "AYEDE 3      330.00", "SOUTH_WEST", "OYERC",
+        "IBEDC", "Ibadan Electric", normalize_bus_id("AYEDE 3 330.00"), "SOUTH_WEST", "OYERC",
         _bands((0.40, 0.30, 0.30), (0.22, 0.35, 0.45)),
     ),
     "IKEDC": DisCoDefaults(
-        "IKEDC", "Ikeja Electric", "IKEJA W 3    330.00", "SOUTH_WEST", "LASERC",
+        "IKEDC", "Ikeja Electric", normalize_bus_id("IKEJA W 3 330.00"), "SOUTH_WEST", "LASERC",
         _bands((0.55, 0.25, 0.20), (0.14, 0.26, 0.35)),
     ),
     "JEDC": DisCoDefaults(
-        "JEDC", "Jos Electric", "JOS 3        330.00", "NORTH_CENTRAL", None,
+        "JEDC", "Jos Electric", normalize_bus_id("JOS 3 330.00"), "NORTH_CENTRAL", None,
         _bands((0.25, 0.35, 0.40), (0.38, 0.52, 0.65)),
     ),
     "KAEDCO": DisCoDefaults(
-        "KAEDCO", "Kaduna Electric", "KADUNA 3     330.00", "NORTH_WEST", None,
+        "KAEDCO", "Kaduna Electric", normalize_bus_id("KADUNA 3 330.00"), "NORTH_WEST", None,
         _bands((0.20, 0.30, 0.50), (0.45, 0.65, 0.78)),
     ),
     "KEDCO": DisCoDefaults(
-        "KEDCO", "Kano Electric", "KANO 3       330.00", "NORTH_WEST", None,
+        "KEDCO", "Kano Electric", normalize_bus_id("KANO 3 330.00"), "NORTH_WEST", None,
         _bands((0.28, 0.32, 0.40), (0.35, 0.50, 0.62)),
     ),
     "PHED": DisCoDefaults(
-        "PHED", "Port Harcourt Electric", "AFAM 3       330.00", "SOUTH_SOUTH", None,
+        "PHED", "Port Harcourt Electric", normalize_bus_id("AFAM 3 330.00"), "SOUTH_SOUTH", None,
         _bands((0.35, 0.35, 0.30), (0.28, 0.42, 0.52)),
     ),
     "YEDC": DisCoDefaults(
-        "YEDC", "Yola Electric", "YOLA 3       330.00", "NORTH_EAST", None,
+        "YEDC", "Yola Electric", normalize_bus_id("YOLA 3 330.00"), "NORTH_EAST", None,
         _bands((0.20, 0.30, 0.50), (0.42, 0.58, 0.70)),
     ),
     "APLE": DisCoDefaults(
-        "APLE", "Aba Power Limited Electric", "ALAOJI 3     330.00", "SOUTH_EAST", "ASERA",
+        "APLE", "Aba Power Limited Electric", normalize_bus_id("ALAOJI 3 330.00"),
+        "SOUTH_EAST", "ASERA",
         _bands((0.50, 0.30, 0.20), (0.18, 0.28, 0.36)),
     ),
 }
 
 
-# Representative ML4PS 330 kV bus & NISO region for the 34 plants in the July 2026 workbook
+# Canonical ML4PS bus & NISO region for the 34 plants in the July 2026 workbook
 PLANT_GRID_DEFAULTS: dict[str, tuple[str, str]] = {
-    "AFAM VI (SHELL)": ("AFAM 3       330.00", "SOUTH_SOUTH"),
-    "ALAOJI NIPP": ("ALAOJI 3     330.00", "SOUTH_EAST"),
-    "AZURA": ("BENIN 3      330.00", "SOUTH_SOUTH"),
-    "DADINKOWA": ("GOMBE 3      330.00", "NORTH_EAST"),
-    "DELTA": ("DELTA 3      330.00", "SOUTH_SOUTH"),
-    "EGBIN": ("EGBIN 3      330.00", "SOUTH_WEST"),
-    "FIPL (OMOKU)": ("OMOKU 1      132.00", "SOUTH_SOUTH"),
-    "GBARAIN NIPP": ("YENAGOA 1    132.00", "SOUTH_SOUTH"),
-    "GEOMETRIC POWER": ("ALAOJI 3     330.00", "SOUTH_EAST"),
-    "GEREGU": ("GEREGU 3     330.00", "NORTH_CENTRAL"),
-    "GEREGU NIPP": ("GEREGU 3     330.00", "NORTH_CENTRAL"),
-    "IBOM POWER": ("IKOT EKPENE3 330.00", "SOUTH_SOUTH"),
-    "IHOVBOR": ("BENIN 3      330.00", "SOUTH_SOUTH"),
-    "JEBBA": ("JEBBA G.S.3  330.00", "NORTH_CENTRAL"),
-    "KAINJI": ("KAINJI 3     330.00", "NORTH_CENTRAL"),
-    "KASHIMBILLA": ("JALINGO 1    132.00", "NORTH_EAST"),
-    "MEPP": ("MAIDUGURI 3  330.00", "NORTH_EAST"),
-    "ODUKPANI NIPP": ("ODUKPANI 3   330.00", "SOUTH_SOUTH"),
-    "OKPAI": ("ONITSHA 3    330.00", "SOUTH_SOUTH"),
-    "OLORUNSOGO": ("OLORUNSOGO3  330.00", "SOUTH_WEST"),
-    "OLORUNSOGO NIPP": ("OLORUNSOGO3  330.00", "SOUTH_WEST"),
-    "OMOTOSHO": ("OMOTOSHO3    330.00", "SOUTH_WEST"),
-    "OMOTOSHO NIPP": ("OMOTOSHO3    330.00", "SOUTH_WEST"),
-    "PARAS": ("SHAGAMU 1    132.00", "SOUTH_WEST"),
-    "RIVERS IPP": ("AFAM 3       330.00", "SOUTH_SOUTH"),
-    "SAPELE": ("SAPELE 3     330.00", "SOUTH_SOUTH"),
-    "SAPELE NIPP": ("SAPELE 3     330.00", "SOUTH_SOUTH"),
-    "SHIRORO": ("SHIRORO 3    330.00", "NORTH_CENTRAL"),
-    "TAOPEX": ("EGBIN 1      132.00", "SOUTH_WEST"),
-    "TRANS-AMADI": ("PT HARCO 1   132.00", "SOUTH_SOUTH"),
-    "TRANSAFAM (AFAM 3 FAST POWER)": ("AFAM 3       330.00", "SOUTH_SOUTH"),
-    "TRANSAFAM (AFAM 4)": ("AFAM 3       330.00", "SOUTH_SOUTH"),
-    "TRANSAFAM (AFAM 5)": ("AFAM 3       330.00", "SOUTH_SOUTH"),
-    "ZUNGERU": ("SHIRORO 3    330.00", "NORTH_CENTRAL"),
+    plant: (normalize_bus_id(bus), zone)
+    for plant, (bus, zone) in {
+        "AFAM VI (SHELL)": ("AFAM 3 330.00", "SOUTH_SOUTH"),
+        "ALAOJI NIPP": ("ALAOJI 3 330.00", "SOUTH_EAST"),
+        "AZURA": ("BENIN 3 330.00", "SOUTH_SOUTH"),
+        "DADINKOWA": ("GOMBE 3 330.00", "NORTH_EAST"),
+        "DELTA": ("DELTA 3 330.00", "SOUTH_SOUTH"),
+        "EGBIN": ("EGBIN 3 330.00", "SOUTH_WEST"),
+        "FIPL (OMOKU)": ("OMOKU 1 132.00", "SOUTH_SOUTH"),
+        "GBARAIN NIPP": ("YENAGOA 1 132.00", "SOUTH_SOUTH"),
+        "GEOMETRIC POWER": ("ALAOJI 3 330.00", "SOUTH_EAST"),
+        "GEREGU": ("GEREGU 3 330.00", "NORTH_CENTRAL"),
+        "GEREGU NIPP": ("GEREGU 3 330.00", "NORTH_CENTRAL"),
+        "IBOM POWER": ("IKOT EKPENE3 330.00", "SOUTH_SOUTH"),
+        "IHOVBOR": ("BENIN 3 330.00", "SOUTH_SOUTH"),
+        "JEBBA": ("JEBBA G.S.3 330.00", "NORTH_CENTRAL"),
+        "KAINJI": ("KAINJI 3 330.00", "NORTH_CENTRAL"),
+        "KASHIMBILLA": ("JALINGO 1 132.00", "NORTH_EAST"),
+        "MEPP": ("MAIDUGURI 3 330.00", "NORTH_EAST"),
+        "ODUKPANI NIPP": ("ODUKPANI 3 330.00", "SOUTH_SOUTH"),
+        "OKPAI": ("ONITSHA 3 330.00", "SOUTH_SOUTH"),
+        "OLORUNSOGO": ("OLORUNSOGO3 330.00", "SOUTH_WEST"),
+        "OLORUNSOGO NIPP": ("OLORUNSOGO3 330.00", "SOUTH_WEST"),
+        "OMOTOSHO": ("OMOTOSHO3 330.00", "SOUTH_WEST"),
+        "OMOTOSHO NIPP": ("OMOTOSHO3 330.00", "SOUTH_WEST"),
+        "PARAS": ("SHAGAMU 1 132.00", "SOUTH_WEST"),
+        "RIVERS IPP": ("AFAM 3 330.00", "SOUTH_SOUTH"),
+        "SAPELE": ("SAPELE 3 330.00", "SOUTH_SOUTH"),
+        "SAPELE NIPP": ("SAPELE 3 330.00", "SOUTH_SOUTH"),
+        "SHIRORO": ("SHIRORO 3 330.00", "NORTH_CENTRAL"),
+        "TAOPEX": ("EGBIN 1 132.00", "SOUTH_WEST"),
+        "TRANS-AMADI": ("PT HARCO 1 132.00", "SOUTH_SOUTH"),
+        "TRANSAFAM (AFAM 3 FAST POWER)": ("AFAM 3 330.00", "SOUTH_SOUTH"),
+        "TRANSAFAM (AFAM 4)": ("AFAM 3 330.00", "SOUTH_SOUTH"),
+        "TRANSAFAM (AFAM 5)": ("AFAM 3 330.00", "SOUTH_SOUTH"),
+        "ZUNGERU": ("SHIRORO 3 330.00", "NORTH_CENTRAL"),
+    }.items()
 }
 
 # Illustrative baseline SRMC & GSA thresholds (NGN/MWh) by turbine technology

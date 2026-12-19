@@ -91,10 +91,22 @@ def create_app(
     *,
     store: ResultStore | None = None,
     cors_origins: list[str] | None = None,
+    require_auth: bool | None = None,
+    auth_verifier: Any | None = None,
 ) -> Any:
-    """Create and configure the NASSEM FastAPI application."""
+    """Create and configure the NASSEM FastAPI application.
+
+    Args:
+        store: Optional explicit `ResultStore` instance (auto-resolved if None).
+        cors_origins: Allowed CORS origins for the ML4PS React portal.
+        require_auth: When True (or `NASSEM_REQUIRE_AUTH=true`), requires a valid
+            `Authorization: Bearer <supabase_jwt>` header on run/write endpoints so
+            every persisted run receives a verified `owner_id` matching Supabase RLS.
+        auth_verifier: Optional callable `(token: str) -> str | None` for testing or
+            custom JWT verification; defaults to verifying via Supabase `/auth/v1/user`.
+    """
     try:
-        from fastapi import FastAPI, HTTPException
+        from fastapi import FastAPI, Header, HTTPException
         from fastapi.middleware.cors import CORSMiddleware
     except ImportError as exc:
         raise RuntimeError(
@@ -104,6 +116,55 @@ def create_app(
     active_store, backend_name = (
         (store, _store_backend_name(store)) if store is not None else _resolve_default_store()
     )
+    enforce_auth = (
+        require_auth
+        if require_auth is not None
+        else os.getenv("NASSEM_REQUIRE_AUTH", "").lower() in ("1", "true", "yes")
+    )
+
+    def _verify_supabase_bearer(token: str) -> str | None:
+        if auth_verifier is not None:
+            return auth_verifier(token)
+        supabase_url = (
+            active_store.url
+            if isinstance(active_store, SupabaseResultStore)
+            else os.getenv("SUPABASE_URL", "").rstrip("/")
+        )
+        api_key = (
+            active_store.api_key
+            if isinstance(active_store, SupabaseResultStore)
+            else os.getenv("SUPABASE_KEY", "")
+        )
+        if not supabase_url or not api_key:
+            return None
+        import httpx
+
+        resp = httpx.get(
+            f"{supabase_url}/auth/v1/user",
+            headers={"apikey": api_key, "Authorization": f"Bearer {token}"},
+            timeout=10.0,
+        )
+        if resp.status_code != 200:
+            return None
+        user_data = resp.json()
+        user_id = user_data.get("id")
+        return str(user_id) if user_id else None
+
+    def _resolve_owner_id(
+        authorization: str | None,
+        fallback_owner_id: str | None = None,
+    ) -> str | None:
+        if authorization:
+            parts = authorization.strip().split(None, 1)
+            if len(parts) != 2 or parts[0].lower() != "bearer":
+                raise HTTPException(status_code=401, detail="Invalid Authorization header.")
+            verified = _verify_supabase_bearer(parts[1].strip())
+            if not verified:
+                raise HTTPException(status_code=401, detail="Invalid or expired Supabase token.")
+            return verified
+        if enforce_auth:
+            raise HTTPException(status_code=401, detail="Bearer authentication required.")
+        return fallback_owner_id
 
     app = FastAPI(
         title="NASSEM Market Simulation API",
@@ -147,7 +208,11 @@ def create_app(
         return result.model_dump()
 
     @app.post("/api/v1/simulations/run", response_model=SimulationRunResponse)
-    def run_simulation(req: SimulationRunRequest) -> SimulationRunResponse:
+    def run_simulation(
+        req: SimulationRunRequest,
+        authorization: str | None = Header(default=None),
+    ) -> SimulationRunResponse:
+        owner_id = _resolve_owner_id(authorization, fallback_owner_id=req.owner_id)
         try:
             settlement = EscrowWaterfallSettlement(
                 mo_tsp_fee_ngn_per_mwh=req.mo_tsp_fee_ngn_per_mwh,
@@ -168,6 +233,7 @@ def create_app(
                 run_id,
                 steps,
                 workspace_id=req.workspace_id,
+                owner_id=owner_id,
                 scenario_name=req.scenario_name,
                 pricing_regime=pricing_regime,
             )
@@ -183,7 +249,11 @@ def create_app(
         )
 
     @app.post("/api/v1/simulations/liquidity", response_model=LiquidityRunResponse)
-    def run_liquidity_simulation(req: LiquidityRunRequest) -> LiquidityRunResponse:
+    def run_liquidity_simulation(
+        req: LiquidityRunRequest,
+        authorization: str | None = Header(default=None),
+    ) -> LiquidityRunResponse:
+        owner_id = _resolve_owner_id(authorization, fallback_owner_id=req.owner_id)
         try:
             settlement = EscrowWaterfallSettlement(
                 mo_tsp_fee_ngn_per_mwh=req.mo_tsp_fee_ngn_per_mwh,
@@ -209,6 +279,7 @@ def create_app(
                 run_id,
                 fb_res.steps,
                 workspace_id=req.workspace_id,
+                owner_id=owner_id,
                 scenario_name=req.scenario_name,
                 pricing_regime=req.snapshots[0].pricing_regime.value,
                 metadata={"liquidity_events": [e.model_dump() for e in fb_res.events]},
@@ -290,9 +361,21 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/api/v1/runs", response_model=RunListResponse)
-    def list_runs() -> RunListResponse:
+    def list_runs(
+        workspace_id: str | None = None,
+        limit: int = 50,
+        authorization: str | None = Header(default=None),
+    ) -> RunListResponse:
+        owner_id = _resolve_owner_id(authorization)
         if hasattr(active_store, "list_runs"):
-            return RunListResponse(storage_backend=backend_name, runs=active_store.list_runs())
+            return RunListResponse(
+                storage_backend=backend_name,
+                runs=active_store.list_runs(
+                    workspace_id=workspace_id,
+                    owner_id=owner_id,
+                    limit=limit,
+                ),
+            )
         return RunListResponse(storage_backend=backend_name, runs=[])
 
     @app.get("/api/v1/runs/{run_id}")

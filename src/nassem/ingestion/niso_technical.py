@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from nassem.ingestion.registry import (
     PLANT_GRID_DEFAULTS,
     TURBINE_COST_DEFAULTS,
+    normalize_bus_id,
     normalize_disco_id,
 )
 from nassem.models.market import ExportObligation, FuelType, GenCoUnit
@@ -208,7 +209,7 @@ def _parse_load_sheet(
     for row in ws.iter_rows(min_row=2, values_only=True):
         if not row or row[0] is None or len(row) < 4:
             continue
-        bus_name = " ".join(str(row[0]).strip().split())
+        bus_name = normalize_bus_id(str(row[0]))
         zone_raw = str(row[1]).strip().upper() if row[1] is not None else ""
         in_service = _safe_float(row[2], default=0.0)
         pload_mw = max(0.0, _safe_float(row[3], default=0.0))
