@@ -1,4 +1,4 @@
-"""Track B — Module 3: Naira Cash-Flow, Escrow Waterfall, Liquidity Loop & Analytics."""
+"""Track B — Module 3: Naira Cash-Flow, Escrow Waterfall, Liquidity Loop & Decision Tools."""
 
 from nassem.settlement.analytics import (
     AtccReductionImpact,
@@ -11,6 +11,16 @@ from nassem.settlement.analytics import (
     summarize_settlement,
 )
 from nassem.settlement.base import SettlementEngine
+from nassem.settlement.decision_tools import (
+    CounterpartyCreditOutcome,
+    CounterpartyCreditReport,
+    CounterpartyOption,
+    PpaSizingPoint,
+    PpaSizingReport,
+    analyze_disco_ppa_sizing,
+    compare_genco_counterparties,
+    default_counterparty_options,
+)
 from nassem.settlement.liquidity import (
     GasLiquidityFeedback,
     LiquiditySimulationResult,
@@ -24,6 +34,9 @@ from nassem.settlement.waterfall import (
 
 __all__ = [
     "AtccReductionImpact",
+    "CounterpartyCreditOutcome",
+    "CounterpartyCreditReport",
+    "CounterpartyOption",
     "DEFAULT_WATERFALL_ORDER",
     "DisCoFinancialSummary",
     "EscrowWaterfallSettlement",
@@ -32,10 +45,15 @@ __all__ = [
     "LiquiditySimulationResult",
     "LiquidityWindowEvent",
     "MarketSettlementSummary",
+    "PpaSizingPoint",
+    "PpaSizingReport",
     "SettlementEngine",
     "WATERFALL_BUCKETS",
+    "analyze_disco_ppa_sizing",
     "apply_atcc_reduction",
+    "compare_genco_counterparties",
     "compare_waterfall_policies",
+    "default_counterparty_options",
     "evaluate_atcc_reduction_roi",
     "summarize_settlement",
 ]
